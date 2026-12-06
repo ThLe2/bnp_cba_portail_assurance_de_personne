@@ -34,6 +34,18 @@ var F = {
   a:  function(v){ return nb(v,0) + NB + "ans"; }
 };
 function r2(x){ return Math.round(x*100)/100; }
+var SB_URL = "https://ibkvyjlglwufxvzxnysa.supabase.co";
+var SB_KEY = "sb_publishable_xUfZHSOHf4TnBRRyzU_qJA_TcXIMSKX";
+
+/* Valeurs « dans le document » enregistrées par l'administrateur après correction
+   d'un book (table public.books_valeurs). Sans ligne en base, la valeur relevée
+   dans le book et écrite dans la page fait foi. */
+function lireValeursBooks(module){
+  return fetch(SB_URL + "/rest/v1/books_valeurs?select=cle,valeur,maj_le,maj_par&module=eq." +
+               encodeURIComponent(module) + "&apikey=" + SB_KEY)
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .catch(function(){ return []; });
+}
 
 function esc(s){ return String(s).replace(/[&<>"]/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
@@ -80,10 +92,24 @@ function lancer(cfg){
   var lignes = [];
   /* première passe : tableau affiché tout de suite, valeurs en attente */
   cfg.docs.forEach(function(doc){
-    doc.lignes.forEach(function(l){ l.doc = doc; lignes.push(l); });
+    doc.lignes.forEach(function(l){
+      l.doc = doc; l.b0 = l.b;
+      l.cle = cfg.module + "|" + doc.lien + "|" + l.ou + "|" + l.d;
+      lignes.push(l);
+    });
   });
   dessiner(cfg, lignes, null);
-  TMKP.pret.then(function(){
+  var fini;
+  TMK_CAJ.resultat = new Promise(function(res){ fini = res; });
+  lireValeursBooks(cfg.module).then(function(rows){
+    var parCle = {};
+    rows.forEach(function(r){ parCle[r.cle] = r; });
+    lignes.forEach(function(l){
+      var r = parCle[l.cle];
+      if(r && r.valeur !== null){ l.b = Number(r.valeur); l.majLe = r.maj_le; l.majPar = r.maj_par; }
+    });
+    return TMKP.pret;
+  }).then(function(){
     TMKP.badge();
     S.P = TMKP.P;
     return Promise.all(noms.map(function(n){
@@ -97,6 +123,17 @@ function lancer(cfg){
     var secours = noms.filter(function(n){ return S[n] && !S[n].__base; })
                       .concat(TMKP.etat.source === "base" ? [] : ["P"]);
     dessiner(cfg, lignes, {secours: secours.length > 0});
+    fini({
+      module: cfg.module, titre: cfg.titre || document.title,
+      secours: secours.length > 0,
+      lignes: lignes.map(function(l){
+        var f = F[l.f] || F.e;
+        return { cle: l.cle, document: l.doc.titre, lien: l.doc.lien, ou: l.ou, donnee: l.d,
+                 etat: etat(l), valeurDocument: l.b, valeurAJour: l.val,
+                 texteDocument: f(l.b), texteAJour: l.val === null ? null : f(l.val),
+                 majLe: l.majLe || null, majPar: l.majPar || null };
+      })
+    });
   });
 }
 
@@ -171,5 +208,5 @@ document.addEventListener("change", function(e){
   if(e.target && e.target.id === "seul-ecarts" && dessiner.dernier) dessiner.apply(null, dessiner.dernier);
 });
 
-window.TMK_CAJ = { lancer: lancer, F: F, r2: r2 };
+var TMK_CAJ = window.TMK_CAJ = { lancer: lancer, F: F, r2: r2, resultat: null };
 })();

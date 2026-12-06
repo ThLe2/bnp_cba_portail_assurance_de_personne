@@ -2,8 +2,11 @@
 """Génère les pages « Corrigés à jour » des deux modules.
 
 Les valeurs « dans le document » (b) ont été relevées dans les books et les
-synthèses le 06/12/2026. Si un book est corrigé, mettre à jour ici la valeur b
-de la ligne concernée, puis relancer :  python3 _outils/generer_corriges_a_jour.py
+synthèses le 06/12/2026. Quand un book est corrigé, il n'y a plus rien à faire
+ici : l'administrateur enregistre la nouvelle valeur depuis la console admin du
+LMS (onglet « Books formateur »), dans la table public.books_valeurs, qui prime
+sur la valeur b écrite ci-dessous.
+Ce script ne sert plus qu'à ajouter une ligne, un document ou une formule.
 """
 import pathlib
 
@@ -157,6 +160,7 @@ display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 
 # ───────────────────────────────────────────── Consolidation des acquis
 CONSO = r"""const CONFIG = {
+ module: "bnp-cba-ap-conso", titre: "Consolidation des acquis — Assurance de personne",
  sources: {
   nadia:  {url:"../J1_s4_corrige_cas_1_nadia/Cas1_Nadia_formateur.html", mode:"calculs"},
   inval:  {url:"../J1_s5_corrige_cas_2_invalidite/Cas2_Invalidite_formateur.html", mode:"calculs"},
@@ -230,6 +234,7 @@ const g_d1 = r2(3000*110/8110), g_d3 = r2(5000*600/45600), g_d5 = r2(20000*750/6
 const brc = S => S.P.sante_dentaire_br_couronne, ss_c = S => r2(S.P.sante_dentaire_br_couronne*S.P.sante_taux_dentaire);
 
 const CONFIG = {
+ module: "bnp-cba-ap-pratique-pro", titre: "Pratique professionnelle RC — Assurance de personne",
  sources: {},
  docs: [
   {titre:"Journée 1 · Book du formateur", lien:"../J1_book_du_formateur/", lignes:[

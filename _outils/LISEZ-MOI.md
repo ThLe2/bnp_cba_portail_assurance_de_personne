@@ -27,6 +27,10 @@ Une page par module : `Conso_des_acquis/corriges_a_jour/` et `Pratique_pro/corri
 - Pour les cas qui ont un corrigé en ligne (Nadia, invalidité, Suzanne, Delcourt cas 3), elle charge ce corrigé en arrière-plan et reprend ses calculs : aucune formule n'est recopiée.
 - Pour la Pratique pro, les formules sont écrites dans `generer_corriges_a_jour.py`.
 
-**Quand un book est corrigé** : mettre à jour la valeur `b` de la ligne concernée dans `generer_corriges_a_jour.py`, puis lancer `python3 _outils/generer_corriges_a_jour.py` et republier les deux pages. Sinon, la page continuerait à signaler un écart déjà corrigé.
+**Quand un paramètre change** : la console admin du LMS (espace-formation, rôle admin seulement) affiche en tête un bandeau « N montants des books formateur ont changé » et un onglet **Books formateur** listant les écarts, document par document.
+
+**Quand un book est corrigé** : corriger le Word, le republier sur le portail, puis cliquer « Book corrigé » dans cet onglet. La valeur à jour est enregistrée dans la table `public.books_valeurs` (fonction `books_valeur_enregistrer`, réservée au rôle admin) et prime sur la valeur écrite dans la page. Plus aucun script à lancer.
+
+`generer_corriges_a_jour.py` ne sert plus qu'à **ajouter** une ligne, un document ou une formule. Prérequis : avoir exécuté le script SQL du 06/12/2026, qui crée la table.
 
 **Encadré « Montants à vérifier avant chaque séance »** en tête des books, et note sur la diapositive 3 des synthèses Conso 4 et PP 2 : posés par `ajouter_alerte_books.py`. Le script ne pose pas l'encadré deux fois.
