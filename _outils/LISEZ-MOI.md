@@ -18,3 +18,15 @@ en direct dans la base TMK (tables `parametres_prevoyance`, `parametres_sante`,
 - `_outils/sources_pdf/` : version validée des documents stagiaires (source des conversions).
 - `_outils/sql/` : script SQL unique de mise à jour des paramètres.
 - Dans chaque dossier de support : le PowerPoint ou le Word d'origine et sa version PDF, à télécharger.
+
+## Page « Corrigés à jour » (ajoutée le 06/12/2026)
+
+Une page par module : `Conso_des_acquis/corriges_a_jour/` et `Pratique_pro/corriges_a_jour/`, accessibles depuis le bandeau en tête de chaque espace formateur.
+
+- Elle liste les montants **écrits dans les books et les synthèses** (relevés le 06/12/2026) et les compare aux montants **recalculés avec la base**.
+- Pour les cas qui ont un corrigé en ligne (Nadia, invalidité, Suzanne, Delcourt cas 3), elle charge ce corrigé en arrière-plan et reprend ses calculs : aucune formule n'est recopiée.
+- Pour la Pratique pro, les formules sont écrites dans `generer_corriges_a_jour.py`.
+
+**Quand un book est corrigé** : mettre à jour la valeur `b` de la ligne concernée dans `generer_corriges_a_jour.py`, puis lancer `python3 _outils/generer_corriges_a_jour.py` et republier les deux pages. Sinon, la page continuerait à signaler un écart déjà corrigé.
+
+**Encadré « Montants à vérifier avant chaque séance »** en tête des books, et note sur la diapositive 3 des synthèses Conso 4 et PP 2 : posés par `ajouter_alerte_books.py`. Le script ne pose pas l'encadré deux fois.
