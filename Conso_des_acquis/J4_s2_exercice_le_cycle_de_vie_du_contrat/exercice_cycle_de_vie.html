@@ -150,6 +150,7 @@ h1{font-family:'Fraunces',serif;font-weight:600;font-size:27px;line-height:1.2;m
   </div>
 </div>
 
+<script src="../../commun/tmk_parametres.js"></script>
 <script>
 /* ─────────── Partie 1 : ranger les demandes par entrée principale ─────────── */
 const COLONNES = [
@@ -177,7 +178,7 @@ const DEMANDES = [
    expl:"Elle se rédige à la souscription. Elle pourra être modifiée ensuite — c'est alors un acte de gestion."},
   {id:9, c:"B", txt:"Signature du bulletin et premier versement",
    expl:"C'est la frontière : avant, on commercialise ; à partir d'ici, le contrat se forme."},
-  {id:10, c:"B", txt:"30 jours calendaires pour renoncer",
+  {id:10, c:"B", txt:"{{av_delai_renonciation_jours}} jours calendaires pour renoncer",
    expl:"Le délai court à partir du moment où le souscripteur est informé de la conclusion du contrat : il appartient encore à la souscription. Sa fin ouvre la gestion."},
   {id:11, c:"C", txt:"Rachat partiel et calcul de sa fiscalité",
    expl:"Un acte de gestion demandé par le client. Seule la part de gains est imposée ; l'ancienneté du contrat fixe le régime."},
@@ -336,7 +337,7 @@ for(let i = DEMANDES.length - 1; i > 0; i--){
   const j = Math.floor(Math.random() * (i + 1));
   const tmp = DEMANDES[i]; DEMANDES[i] = DEMANDES[j]; DEMANDES[j] = tmp;
 }
-renderCols(); renderCas();
+TMKP.pret.then(function(){ TMKP.appliquer(DEMANDES); renderCols(); renderCas(); });
 
 ["copy","cut","contextmenu","dragstart"].forEach(function(ev){ document.addEventListener(ev, function(e){ e.preventDefault(); }); });
 document.addEventListener("keydown", function(e){

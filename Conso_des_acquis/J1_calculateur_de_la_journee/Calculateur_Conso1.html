@@ -100,6 +100,12 @@ table.calc tr.sep td{background:#FBF7EE;font-size:11px;font-weight:700;letter-sp
               <select id="at_nature">
                 <option value="mal">Maladie — vie privée</option>
                 <option value="atmp">Accident du travail ou maladie professionnelle</option>
+                <option value="trajet">Accident de trajet</option>
+              </select></div>
+            <div class="field"><label>Accident ou maladie professionnelle survenu <span class="hint">sans effet pour une maladie</span></label>
+              <select id="at_date">
+                <option value="depuis">À compter du 1er novembre 2026</option>
+                <option value="avant">Avant le 1er novembre 2026</option>
               </select></div>
           </div>
         </div>
@@ -166,6 +172,8 @@ table.calc tr.sep td{background:#FBF7EE;font-size:11px;font-weight:700;letter-sp
   </div>
 </div>
 
+<script src="../../commun/tmk_parametres.js"></script>
+<script src="../../commun/tmk_arret_travail.js"></script>
 <script>
 const SB_URL = "https://ibkvyjlglwufxvzxnysa.supabase.co";
 const SB_KEY = "sb_publishable_xUfZHSOHf4TnBRRyzU_qJA_TcXIMSKX";
@@ -176,8 +184,8 @@ const DEF_PREV = {
   mens_taux1: 0.90, mens_carence_maladie: 7, mens_carence_atmp: 0,
   mens_anciennete_min: 1, mens_duree_periode1: 30,
   inv_taux_cat1: 0.30, inv_taux_cat2: 0.50,
-  inv_pension_min: 328.07, inv_pension_max_cat1: 1201.50, inv_pension_max_cat2: 2002.50,
-  inv_mtp: 1265.14,
+  inv_pension_min: 338.31, inv_pension_max_cat1: 1201.50, inv_pension_max_cat2: 2002.50,
+  inv_mtp: 1298.44,
 };
 const DEF_SANTE = {
   sante_br_generaliste_s1: 30, sante_br_generaliste_optam: 30, sante_br_generaliste_non_optam: 23,
@@ -187,6 +195,7 @@ const DEF_SANTE = {
   sante_majoration_tm_hors_parcours: 10.60,
   sante_participation_forfaitaire: 2,
 };
+TMK_AT.cles.forEach(function(k){ if(!(k in DEF_PREV)) DEF_PREV[k] = TMKP.P[k]; });
 let P = Object.assign({}, DEF_PREV, DEF_SANTE);
 
 function el(id){ return document.getElementById(id); }
@@ -228,70 +237,14 @@ function onglet(n){
 
 /* ─────────── Arrêt de travail ─────────── */
 function calcAT(){
-  const sal = num("at_sal"), jours = num("at_jours"), anc = num("at_anc");
-  const atmp = el("at_nature").value === "atmp";
-
-  const carenceSecu = atmp ? P.at_carence : P.ij_mal_carence;
-  const carenceEmp  = atmp ? P.mens_carence_atmp : P.mens_carence_maladie;
-
-  let sjb, ij, libelleBase;
-  if(atmp){
-    sjb = r2(sal / P.at_diviseur_sjr);
-    ij  = r2(sjb * P.at_taux1);
-    libelleBase = "Salaire journalier de référence : " + eur(sal) + " ÷ " + String(P.at_diviseur_sjr).replace(".", ",");
-  } else {
-    sjb = r2(sal * 3 / P.ij_mal_diviseur);
-    ij  = r2(sjb * P.ij_mal_taux);
-    libelleBase = "Salaire journalier de base : " + eur(sal) + " × 3 ÷ " + String(P.ij_mal_diviseur).replace(".", ",");
-  }
-  let plafonnee = false;
-  if(!atmp && P.ij_mal_montant_max > 0 && ij > P.ij_mal_montant_max){ ij = P.ij_mal_montant_max; plafonnee = true; }
-
-  const jSecu = Math.max(0, jours - carenceSecu);
-  const ijss  = r2(ij * jSecu);
-
-  const eligible = anc >= P.mens_anciennete_min;
-  const salJour  = r2(sal / 30);
-  const garanti  = r2(salJour * P.mens_taux1);
-  const jEmpBrut = Math.max(0, jours - carenceEmp);
-  const jEmp     = eligible ? Math.min(jEmpBrut, P.mens_duree_periode1) : 0;
-  const compJ    = Math.max(0, r2(garanti - ij));
-  const comp     = r2(compJ * jEmp);
-  const depasse  = eligible && jEmpBrut > P.mens_duree_periode1;
-
-  const total    = r2(ijss + comp);
-  const habituel = r2(sal * jours / 30);
-  const perte    = r2(habituel - total);
-  const tauxPerte = habituel > 0 ? Math.round(perte / habituel * 1000) / 10 : 0;
-
-  const rows = [
-    ["--", "Ce que verse la Sécurité sociale"],
-    [libelleBase, eur(sjb)],
-    ["Indemnité journalière : " + eur(sjb) + " × " + pct(atmp ? P.at_taux1 : P.ij_mal_taux), eur(ij)],
-    ["Jours indemnisés : " + jours + " − " + carenceSecu + " de carence", jSecu + " jours"],
-    ["Total Sécurité sociale", eur(ijss), true],
-    ["--", "Ce que verse l'employeur"],
-  ];
-  if(!eligible){
-    rows.push(["Ancienneté de " + anc + " an(s) — minimum requis : " + P.mens_anciennete_min, "aucun complément"]);
-    rows.push(["Total employeur", eur(0), true]);
-  } else {
-    rows.push(["Salaire journalier de référence : " + eur(sal) + " ÷ 30", eur(salJour)]);
-    rows.push(["Niveau garanti : " + eur(salJour) + " × " + pct(P.mens_taux1), eur(garanti)]);
-    rows.push(["Complément par jour : " + eur(garanti) + " − " + eur(ij), eur(compJ)]);
-    rows.push(["Jours à la charge de l'employeur : " + jours + " − " + carenceEmp + " de carence", jEmp + " jours"]);
-    rows.push(["Total employeur", eur(comp), true]);
-  }
-  rows.push(["--", "Le résultat"]);
-  rows.push(["Total perçu sur " + jours + " jours", eur(total), true]);
-  rows.push(["Salaire habituel sur la même période", eur(habituel)]);
-  rows.push(["Perte de revenu", eur(perte) + "  (" + String(tauxPerte).replace(".", ",") + " %)", true]);
-
-  let html = tableau(rows);
-  if(plafonnee) html += '<div class="flag"><b>Indemnité plafonnée.</b> Le calcul brut dépassait le maximum journalier ; c\'est ce plafond qui est retenu.</div>';
-  if(depasse) html += '<div class="flag"><b>Arrêt long.</b> Le complément employeur est ici limité à la première période. Au-delà, le taux garanti diminue — reprendre le calcul par période.</div>';
-  if(!eligible) html += '<div class="flag ko"><b>Pas de maintien de salaire.</b> L\'ancienneté est insuffisante. Vérifier la convention collective : elle peut être plus favorable que la loi.</div>';
-  el("at_out").innerHTML = html;
+  const R = TMK_AT.calculer(P, {
+    sal: num("at_sal"), jours: num("at_jours"), anc: num("at_anc"),
+    nature: el("at_nature").value,
+    reforme: el("at_date") ? el("at_date").value !== "avant" : true,
+    relais: el("at_relais") ? num("at_relais") : 0,
+    prevTaux: el("at_prev") ? num("at_prev") / 100 : 0
+  });
+  el("at_out").innerHTML = tableau(TMK_AT.lignes(R, P, eur, TMKP.fmt.pct)) + TMK_AT.alertes(R);
 }
 
 /* ─────────── Invalidité ─────────── */

@@ -129,6 +129,7 @@ h1{font-family:'Fraunces',serif;font-weight:600;font-size:27px;line-height:1.2;m
   </div>
 </div>
 
+<script src="../../commun/tmk_parametres.js"></script>
 <script>
 const RISQUES = [
   {id:"AT",  nom:"Arrêt de travail",  sub:"Le revenu s'interrompt"},
@@ -173,7 +174,7 @@ const ETIQUETTES = [
 
   // --- Dépendance
   {id:10, r:"DEP", type:"La prestation",
-   txt:"L'allocation personnalisée d'autonomie, à partir de 60 ans",
+   txt:"L'allocation personnalisée d'autonomie, à partir de {{apa_age_min}} ans",
    expl:"Deux conditions cumulatives : l'âge, et un classement en GIR 1 à 4 après évaluation par la grille AGGIR."},
   {id:11, r:"DEP", type:"La base de calcul",
    txt:"Le plan d'aide, plafonné selon le GIR",
@@ -303,7 +304,7 @@ for(let i = ETIQUETTES.length - 1; i > 0; i--){
   const j = Math.floor(Math.random() * (i + 1));
   [ETIQUETTES[i], ETIQUETTES[j]] = [ETIQUETTES[j], ETIQUETTES[i]];
 }
-render();
+TMKP.pret.then(function(){ TMKP.appliquer(ETIQUETTES); TMKP.appliquer(RISQUES); render(); });
 
 /* Copier-coller neutralisé (standard TMK) */
 ["copy","cut","paste","contextmenu","dragstart"].forEach(function(ev){

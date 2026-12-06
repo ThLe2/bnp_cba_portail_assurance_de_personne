@@ -124,6 +124,7 @@ textarea:disabled{background:#F5F2EB;color:var(--muted)}
   </div>
 </div>
 
+<script src="../../commun/tmk_parametres.js"></script>
 <script>
 /* Chaque phrase du conseiller est découpée en segments : [texte, estJargon].
    Les segments non cliquables (ponctuation, mots courants) sont des chaînes simples. */
@@ -180,10 +181,10 @@ const SITUATIONS = [
 
   { theme:"Prévoyance",
     client:"« Je viens de recevoir le montant de ma pension d'invalidité. Pourquoi c'est si bas ? »",
-    phrase:["Votre pension de ", ["catégorie 2",1], " est égale à 50 % de votre ", ["SAM",1], ", calculé sur ", ["les dix meilleures années",1], "."],
+    phrase:["Votre pension de ", ["catégorie 2",1], " est égale à {{inv_taux_cat2|pct}} de votre ", ["SAM",1], ", calculé sur ", ["les dix meilleures années",1], "."],
     opts:[
       "Votre pension est égale à la moitié de votre salaire moyen, calculé sur vos dix meilleures années de travail. C'est pour cela qu'elle est plus basse que votre salaire d'avant. Je regarde avec vous si votre contrat de prévoyance prévoit un complément.",
-      "Votre pension de catégorie 2 correspond à 50 % de votre salaire annuel moyen.",
+      "Votre pension de catégorie 2 correspond à {{inv_taux_cat2|pct}} de votre salaire annuel moyen.",
       "Votre pension a été calculée sur votre dernier salaire, après déduction des cotisations.",
     ], bon:0,
     expl:"La deuxième réponse est juste mais garde « catégorie 2 » et « salaire annuel moyen » sans les expliquer. La troisième est fausse : ce n'est pas le dernier salaire. La bonne réponse donne la règle en une phrase, explique l'écart ressenti, et ouvre sur ce que le conseiller peut vérifier." },
@@ -346,7 +347,7 @@ function reinitialiser(){
   render();
   window.scrollTo({top:0, behavior:"smooth"});
 }
-reinitialiser();
+TMKP.pret.then(function(){ TMKP.appliquer(SITUATIONS); reinitialiser(); });
 
 ["copy","cut","contextmenu","dragstart"].forEach(function(ev){ document.addEventListener(ev, function(e){ e.preventDefault(); }); });
 document.addEventListener("keydown", function(e){

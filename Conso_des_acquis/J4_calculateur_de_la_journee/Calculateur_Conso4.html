@@ -87,6 +87,12 @@ table.calc tr.sep td{background:#FBF7EE;font-size:11px;font-weight:700;letter-sp
               <select id="at_nature">
                 <option value="mal">Maladie — vie privée</option>
                 <option value="atmp">Accident du travail ou maladie professionnelle</option>
+                <option value="trajet">Accident de trajet</option>
+              </select></div>
+            <div class="field"><label>Accident ou maladie professionnelle survenu <span class="hint">sans effet pour une maladie</span></label>
+              <select id="at_date">
+                <option value="depuis">À compter du 1er novembre 2026</option>
+                <option value="avant">Avant le 1er novembre 2026</option>
               </select></div>
           </div>
         </div>
@@ -174,6 +180,8 @@ table.calc tr.sep td{background:#FBF7EE;font-size:11px;font-weight:700;letter-sp
   </div>
 </div>
 
+<script src="../../commun/tmk_parametres.js"></script>
+<script src="../../commun/tmk_arret_travail.js"></script>
 <script>
 const SB_URL = "https://ibkvyjlglwufxvzxnysa.supabase.co";
 const SB_KEY = "sb_publishable_xUfZHSOHf4TnBRRyzU_qJA_TcXIMSKX";
@@ -187,7 +195,7 @@ const DEF_PREV = {
 };
 const DEF_PARC = {
   taux_plein_base: 0.50, decote_point_par_trimestre: 0.00625, decote_trimestres_max: 20,
-  taux_plancher_base: 0.375, surcote_taux_par_trimestre: 0.0125, valeur_point_agirc_arrco: 1.4386,
+  taux_plancher_base: 0.375, surcote_taux_par_trimestre: 0.0125, valeur_point_agirc_arrco: 1.4587,
 };
 const DEF_SANTE = {
   sante_br_generaliste_s1: 30, sante_br_generaliste_optam: 30, sante_br_generaliste_non_optam: 23,
@@ -202,6 +210,7 @@ const DEF_EP = {
   av_taux_reduit: 0.075, av_taux_pfu_ir: 0.128, av_seuil_versements: 150000,
   epargne_ps_taux_assurance_vie: 0.172, epargne_pfu_taux_ir: 0.128, epargne_ps_taux_general: 0.186,
 };
+TMK_AT.cles.forEach(function(k){ if(!(k in DEF_PREV)) DEF_PREV[k] = TMKP.P[k]; });
 let P = Object.assign({}, DEF_PREV, DEF_PARC, DEF_SANTE, DEF_EP);
 
 function el(id){ return document.getElementById(id); }
@@ -243,101 +252,14 @@ function onglet(n){
 
 /* ─────────── Arrêt de travail ─────────── */
 function calcAT(){
-  const sal = num("at_sal"), jours = Math.max(0, Math.round(num("at_jours"))), anc = num("at_anc");
-  const atmp = el("at_nature").value === "atmp";
-  const relais = Math.round(num("at_relais")), prevTaux = num("at_prev") / 100;
-
-  const carenceSecu = atmp ? P.at_carence : P.ij_mal_carence;
-  const carenceEmp  = atmp ? P.mens_carence_atmp : P.mens_carence_maladie;
-
-  let sjb, ij, libelleBase;
-  if(atmp){
-    sjb = r2(sal / P.at_diviseur_sjr);
-    ij  = r2(sjb * P.at_taux1);
-    libelleBase = "Salaire journalier de référence : " + eur(sal) + " ÷ " + String(P.at_diviseur_sjr).replace(".", ",");
-  } else {
-    sjb = r2(sal * 3 / P.ij_mal_diviseur);
-    ij  = r2(sjb * P.ij_mal_taux);
-    libelleBase = "Salaire journalier de base : " + eur(sal) + " × 3 ÷ " + String(P.ij_mal_diviseur).replace(".", ",");
-  }
-  const ijBrute = ij;
-  let plafonnee = false;
-  if(!atmp && P.ij_mal_montant_max > 0 && ij > P.ij_mal_montant_max){ ij = P.ij_mal_montant_max; plafonnee = true; }
-
-  const jSecu = Math.max(0, jours - carenceSecu);
-  const ijss  = r2(ij * jSecu);
-
-  /* maintien de salaire : deux périodes, allongées de 10 jours par tranche de 5 ans au-delà de l'ancienneté minimale */
-  const eligible = anc >= P.mens_anciennete_min;
-  const paliers  = eligible ? Math.floor((anc - P.mens_anciennete_min) / P.mens_annees_par_palier) : 0;
-  const p1 = Math.min(P.mens_duree_max_periode, P.mens_duree_periode1 + paliers * P.mens_bonus_jours_par_palier);
-  const p2 = Math.min(P.mens_duree_max_periode, P.mens_duree_periode2 + paliers * P.mens_bonus_jours_par_palier);
-  const salJour = r2(sal / 30);
-  const g1 = r2(salJour * P.mens_taux1), g2 = r2(salJour * P.mens_taux2);
-  const c1 = Math.max(0, r2(g1 - ij)), c2 = Math.max(0, r2(g2 - ij));
-  const jEmpBrut = Math.max(0, jours - carenceEmp);
-  const j1 = eligible ? Math.min(jEmpBrut, p1) : 0;
-  const j2 = eligible ? Math.min(Math.max(0, jEmpBrut - p1), p2) : 0;
-  const e1 = r2(c1 * j1), e2 = r2(c2 * j2), comp = r2(e1 + e2);
-  const finMaintien = eligible ? carenceEmp + p1 + p2 : 0;
-
-  /* prévoyance collective : jours à partir du relais, total porté au niveau garanti, sous déduction des IJ et du maintien éventuel */
-  let prev = 0, jPrev = 0, prevJ = 0;
-  const lignesPrev = [];
-  if(relais > 0 && prevTaux > 0 && jours >= relais){
-    const cible = r2(salJour * prevTaux);
-    const segs = {};
-    for(let d = relais; d <= jours; d++){
-      const ijd = d > carenceSecu ? ij : 0;
-      let empd = 0;
-      if(eligible && d > carenceEmp){ const k = d - carenceEmp; empd = k <= p1 ? c1 : (k <= p1 + p2 ? c2 : 0); }
-      const v = Math.max(0, r2(cible - ijd - empd));
-      segs[v] = (segs[v] || 0) + 1;
-    }
-    Object.keys(segs).forEach(function(v){ const n = segs[v]; jPrev += n; prev = r2(prev + r2(Number(v) * n));
-      lignesPrev.push([n + " jour(s) × " + eur(Number(v)), eur(r2(Number(v) * n))]); });
-    prevJ = cible;
-  }
-
-  const total    = r2(ijss + comp + prev);
-  const habituel = r2(sal * jours / 30);
-  const perte    = r2(habituel - total);
-  const tauxPerte = habituel > 0 ? Math.round(perte / habituel * 1000) / 10 : 0;
-
-  const rows = [
-    ["--", "Ce que verse la Sécurité sociale"],
-    [libelleBase, eur(sjb)],
-    ["Indemnité journalière : " + eur(sjb) + " × " + pct(atmp ? P.at_taux1 : P.ij_mal_taux) + (plafonnee ? " = " + eur(ijBrute) + ", ramenée au maximum" : ""), eur(ij)],
-    ["Jours indemnisés : " + jours + " − " + carenceSecu + " de carence", jSecu + " jours"],
-    ["Total Sécurité sociale", eur(ijss), true],
-    ["--", "Ce que verse l'employeur"],
-  ];
-  if(!eligible){
-    rows.push(["Ancienneté de " + anc + " an(s) — minimum requis : " + P.mens_anciennete_min, "aucun complément"]);
-    rows.push(["Total employeur", eur(0), true]);
-  } else {
-    rows.push(["Salaire journalier de référence : " + eur(sal) + " ÷ 30", eur(salJour)]);
-    rows.push(["Durée de chaque période (ancienneté " + anc + " an(s))", p1 + " jours + " + p2 + " jours"]);
-    rows.push(["1re période : " + pct(P.mens_taux1) + " = " + eur(g1) + ", complément " + eur(c1) + " × " + j1 + " j", eur(e1)]);
-    rows.push(["2e période : " + pct(P.mens_taux2) + " = " + eur(g2) + ", complément " + eur(c2) + " × " + j2 + " j", eur(e2)]);
-    rows.push(["Total employeur", eur(comp), true]);
-  }
-  if(relais > 0 && prevTaux > 0){
-    rows.push(["--", "Ce que verse la prévoyance collective"]);
-    if(jPrev){ rows.push(["Niveau garanti à partir du jour " + relais + " : " + eur(salJour) + " × " + pct(prevTaux), eur(prevJ)]);
-      lignesPrev.forEach(function(l){ rows.push(l); }); rows.push(["Total prévoyance", eur(prev), true]); }
-    else rows.push(["Arrêt plus court que le délai de relais (jour " + relais + ")", "rien"]);
-  }
-  rows.push(["--", "Le résultat"]);
-  rows.push(["Total perçu sur " + jours + " jours", eur(total), true]);
-  rows.push(["Salaire habituel sur la même période", eur(habituel)]);
-  rows.push(["Perte de revenu", eur(perte) + "  (" + String(tauxPerte).replace(".", ",") + " %)", true]);
-
-  let html = tableau(rows);
-  if(plafonnee) html += '<div class="flag"><b>Indemnité plafonnée.</b> Le calcul brut dépassait le maximum journalier ; c\'est ce plafond qui est retenu.</div>';
-  if(eligible && jours > finMaintien) html += '<div class="flag"><b>Fin du maintien de salaire au jour ' + finMaintien + '.</b> Au-delà, seules les indemnités journalières' + (relais > 0 && prevTaux > 0 ? ', puis la prévoyance à partir du jour ' + relais + ',' : '') + ' sont versées.</div>';
-  if(!eligible) html += '<div class="flag ko"><b>Pas de maintien de salaire.</b> L\'ancienneté est insuffisante. Vérifier la convention collective : elle peut être plus favorable que la loi.</div>';
-  el("at_out").innerHTML = html;
+  const R = TMK_AT.calculer(P, {
+    sal: num("at_sal"), jours: num("at_jours"), anc: num("at_anc"),
+    nature: el("at_nature").value,
+    reforme: el("at_date") ? el("at_date").value !== "avant" : true,
+    relais: el("at_relais") ? num("at_relais") : 0,
+    prevTaux: el("at_prev") ? num("at_prev") / 100 : 0
+  });
+  el("at_out").innerHTML = tableau(TMK_AT.lignes(R, P, eur, TMKP.fmt.pct)) + TMK_AT.alertes(R);
 }
 
 /* ─────────── Reste à charge santé ─────────── */
